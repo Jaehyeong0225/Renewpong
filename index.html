@@ -1,0 +1,231 @@
+<html>
+  <head>
+    <style>
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: #050814;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+        margin: 0 auto;
+      }
+    </style>
+  </head>
+
+  <body>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <script>
+      const THEME = {
+        bgTop: "#0b1020",
+        bgBottom: "#050814",
+        net: "rgba(255, 255, 255, 0.10)",
+        paddle: "white",
+        ball: "skyblue",
+        glow: "rgba(135, 206, 235, 0.5)",
+        text: "white",
+        hint: "rgba(255, 255, 255, 0.5)"
+      };
+
+      var canvas;
+      var canvasContext;
+
+      var ballX = 50;
+      var ballY = 50;
+      var ballSpeedX = 14;
+      var ballSpeedY = 6;
+
+      var player1Score = 0;
+      var player2Score = 0;
+      const WINNING_SCORE = 5;
+
+      var showingWinScreen = false;
+
+      var paddle1Y = 250;
+      var paddle2Y = 250;
+      const PADDLE_HEIGHT = 100;
+      const PADDLE_THICKNESS = 10;
+
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      function calculateMousePos(evt) {
+        var rect = canvas.getBoundingClientRect();
+        var root = document.documentElement;
+        var mouseX = evt.clientX - rect.left - root.scrollLeft;
+        var mouseY = evt.clientY - rect.top - root.scrollTop;
+        return { x: mouseX, y: mouseY };
+      }
+
+      window.onload = function () {
+        canvas = document.getElementById("gameCanvas");
+        canvasContext = canvas.getContext("2d");
+
+        resizeCanvas();
+        window.addEventListener("resize", resizeCanvas);
+
+        var framesPerSecond = 30;
+
+        setInterval(function () {
+          moveEverything();
+          drawEverything();
+        }, 1000 / framesPerSecond);
+
+        canvas.addEventListener("mousemove", function (evt) {
+          var mousePos = calculateMousePos(evt);
+          paddle1Y = mousePos.y - PADDLE_HEIGHT / 2;
+
+          if (paddle1Y < 0) paddle1Y = 0;
+          if (paddle1Y > canvas.height - PADDLE_HEIGHT)
+            paddle1Y = canvas.height - PADDLE_HEIGHT;
+        });
+
+        canvas.addEventListener("mousedown", function () {
+          if (showingWinScreen) {
+            showingWinScreen = false;
+            ballReset();
+          }
+        });
+      };
+
+      function ballReset() {
+        if (player1Score >= WINNING_SCORE || player2Score >= WINNING_SCORE) {
+          player1Score = 0;
+          player2Score = 0;
+        }
+        ballX = canvas.width / 2;
+        ballY = canvas.height / 2;
+        ballSpeedX = -ballSpeedX;
+      }
+
+      function computerMovement() {
+        var paddle2YCenter = paddle2Y + PADDLE_HEIGHT / 2;
+        if (paddle2YCenter < ballY - 35) {
+          paddle2Y += 6;
+        } else if (paddle2YCenter > ballY + 35) {
+          paddle2Y -= 6;
+        }
+
+        if (paddle2Y < 0) paddle2Y = 0;
+        if (paddle2Y > canvas.height - PADDLE_HEIGHT)
+          paddle2Y = canvas.height - PADDLE_HEIGHT;
+      }
+
+      function moveEverything() {
+        if (showingWinScreen) return;
+
+        computerMovement();
+
+        ballX += ballSpeedX;
+        ballY += ballSpeedY;
+
+        if (ballX < 0) {
+          if (ballY > paddle1Y && ballY < paddle1Y + PADDLE_HEIGHT) {
+            ballSpeedX = -ballSpeedX;
+
+            var deltaY = ballY - (paddle1Y + PADDLE_HEIGHT / 2);
+            ballSpeedY = deltaY * 0.35;
+          } else {
+            player2Score++;
+            if (player2Score >= WINNING_SCORE) showingWinScreen = true; 
+            ballReset();
+          }
+        }
+
+        if (ballX > canvas.width) {
+          if (ballY > paddle2Y && ballY < paddle2Y + PADDLE_HEIGHT) {
+            ballSpeedX = -ballSpeedX;
+
+            var deltaY = ballY - (paddle2Y + PADDLE_HEIGHT / 2);
+            ballSpeedY = deltaY * 0.35;
+          } else {
+            player1Score++;
+            if (player1Score >= WINNING_SCORE) showingWinScreen = true; 
+            ballReset();
+          }
+        }
+
+        if (ballY < 0 || ballY > canvas.height) {
+          ballSpeedY = -ballSpeedY;
+        }
+      }
+
+      function drawNet() {
+        for (var i = 0; i < canvas.height; i += 40) {
+          colorRect(canvas.width / 2 - 1, i, 2, 20, THEME.net);
+        }
+      }
+
+      function drawEverything() {
+        var grad = canvasContext.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, THEME.bgTop);
+        grad.addColorStop(1, THEME.bgBottom);
+        canvasContext.fillStyle = grad;
+        canvasContext.fillRect(0, 0, canvas.width, canvas.height);
+
+        colorRect(0, 0, canvas.width, canvas.height, "rgba(0,0,0,0.08)");
+
+        if (showingWinScreen) {
+          canvasContext.fillStyle = THEME.text;
+          canvasContext.font = "28px Arial";
+          canvasContext.textAlign = "center";
+
+          if (player1Score >= WINNING_SCORE) {
+            canvasContext.fillText("Left Player Won!", canvas.width / 2, 200);
+          } else if (player2Score >= WINNING_SCORE) {
+            canvasContext.fillText("Right Player Won!", canvas.width / 2, 200);
+          }
+
+          canvasContext.fillStyle = THEME.hint;
+          canvasContext.font = "18px Arial";
+          canvasContext.fillText("Click to Continue", canvas.width / 2, 240);
+
+          canvasContext.textAlign = "start";
+          return;
+        }
+
+        drawNet();
+
+        canvasContext.shadowColor = "rgba(234,242,255,0.25)";
+        canvasContext.shadowBlur = 12;
+        colorRect(0, paddle1Y, PADDLE_THICKNESS, PADDLE_HEIGHT, THEME.paddle);
+        colorRect(
+          canvas.width - PADDLE_THICKNESS,
+          paddle2Y,
+          PADDLE_THICKNESS,
+          PADDLE_HEIGHT,
+          THEME.paddle
+        );
+
+        canvasContext.shadowColor = THEME.glow;
+        canvasContext.shadowBlur = 18;
+        colorCircle(ballX, ballY, 10, THEME.ball);
+
+        canvasContext.shadowBlur = 0;
+
+        canvasContext.fillStyle = THEME.text;
+        canvasContext.font = "22px Arial";
+        canvasContext.textAlign = "center";
+        canvasContext.fillText(player1Score, 120, 70);
+        canvasContext.fillText(player2Score, canvas.width - 120, 70);
+        canvasContext.textAlign = "start";
+      }
+
+      function colorCircle(centerX, centerY, radius, drawColor) {
+        canvasContext.fillStyle = drawColor;
+        canvasContext.beginPath();
+        canvasContext.arc(centerX, centerY, radius, 0, Math.PI * 2, true);
+        canvasContext.fill();
+      }
+
+      function colorRect(leftX, topY, width, height, drawColor) {
+        canvasContext.fillStyle = drawColor;
+        canvasContext.fillRect(leftX, topY, width, height);
+      }
+    </script>
+  </body>
+</html>
